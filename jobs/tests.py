@@ -1,7 +1,7 @@
+from django.conf import settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 from .models import Job
-from config.settings import MAX_BYTES
 
 class JobSubmitTests(APITestCase):
   def test_valid_submit_creates_queued_job(self):
@@ -91,14 +91,14 @@ class JobSubmitTests(APITestCase):
     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
     
   def test_create_job_with_large_payload_fails(self):
-    large_dict = {"data": "a" * MAX_BYTES}
+    large_dict = {"data": "a" * settings.MAX_BYTES}
     response = self.client.post(
       '/api/jobs/', {'job_type': 'mock_task', 'payload': large_dict}, format='json'
     )
     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
     
-  def test_create_job_with_payload_just_under_limit_fails(self):
-    size = 1024 - 15
+  def test_create_job_with_payload_just_under_limit_is_accepted(self):
+    size = settings.MAX_BYTES - 15
     large_dict = {"data": "a" * size}
     response = self.client.post(
       '/api/jobs/', {'job_type': 'mock_task', 'payload': large_dict}, format='json'
@@ -106,7 +106,7 @@ class JobSubmitTests(APITestCase):
     self.assertEqual(response.status_code, status.HTTP_201_CREATED)
     
   def test_create_job_with_payload_at_the_limit_fails(self):
-    size = MAX_BYTES - 12
+    size = settings.MAX_BYTES - 12
     large_dict = {"data": "a" * size}
     response = self.client.post(
       '/api/jobs/', {'job_type': 'mock_task', 'payload': large_dict}, format='json'
