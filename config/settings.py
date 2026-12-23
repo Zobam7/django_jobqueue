@@ -134,3 +134,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 MAX_BYTES = 100 * 1024
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if os.environ['USE_X_FORWARDED_PROTO'] == 'True' else None
+SECURE_SSL_REDIRECT = os.environ['SECURE_SSL_REDIRECT'] == 'True'
+SESSION_COOKIE_SECURE = os.environ['SESSION_COOKIE_SECURE'] == 'True'
+CSRF_COOKIE_SECURE = os.environ['CSRF_COOKIE_SECURE'] == 'True'
+SECURE_HSTS_SECONDS = int(os.environ['SECURE_HSTS_SECONDS']) if os.environ['SECURE_HSTS_SECONDS'] else 0
