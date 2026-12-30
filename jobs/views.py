@@ -8,8 +8,12 @@ class JobViewSet(
   mixins.RetrieveModelMixin,
   viewsets.GenericViewSet
 ):
-  queryset = Job.objects.all()
   serializer_class = JobSerializer
+  def get_queryset(self):
+    return Job.objects.filter(owner=self.request.user)
+  
+  def perform_create(self, serializer):
+    serializer.save(owner=self.request.user)
   # lookup_value_regex =  r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
   # def create(self, request):

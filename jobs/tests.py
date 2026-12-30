@@ -2,8 +2,17 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 from .models import Job
+from rest_framework.authtoken.models import Token
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
+url = '/api/jobs/'
 
 class JobSubmitTests(APITestCase):
+  def setUp(self):
+    self.user = User.objects.create_user(username="submitter", password="secret")
+    self.client.force_authenticate(user=self.user)
+    
   def test_valid_submit_creates_queued_job(self):
     response = self.client.post(
       '/api/jobs/',
@@ -121,3 +130,48 @@ class JobSubmitTests(APITestCase):
     job = Job.objects.get(pk=response.data['id'])
     self.assertEqual(job.status, Job.JOB_STATES.QUEUED)
     self.assertEqual(job.payload, {})
+    
+class AuthTests(APITestCase):
+  def test_valid_token_grants_access(self):
+    user = User.objects.create_user(username="user1", password="secret")
+    token = Token.objects.create(user=user)
+    body = {"job_type":"mock_task","payload":{"test":"lock"}}
+    self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+    res = self.client.post(url, body, format="json")
+    self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+    
+  def test_no_token_revokes_access(self):
+    body = {"job_type":"mock_task","payload":{"test":"lock"}}
+    res = self.client.post(url, body, format="json")
+    self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+    
+  def test_invalid_token_revokes_access(self):
+    body = {"job_type":"mock_task","payload":{"test":"lock"}}
+    self.client.credentials(HTTP_AUTHORIZATION=f"Token 123456677")
+    res = self.client.post(url, body, format="json")
+    self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+  
+  def test_user_can_view_only_their_jobs(self):
+    user_1 = User.objects.create_user(username="user1", password="secret")
+    token_1 = Token.objects.create(user=user_1)
+    body = {"job_type":"mock_task","payload":{"test":"lock"}}
+    self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_1.key}")
+    res = self.client.post(url, body, format="json")
+    data = res.json()
+    
+    res_1 = self.client.get(f"{url}{data['id']}/")
+    self.assertEqual(res_1.status_code, status.HTTP_200_OK)
+
+    user_2 = User.objects.create_user(username="user2", password="secret")
+    token_2 = Token.objects.create(user=user_2)
+    self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_2.key}")
+    res_2 = self.client.get(f"{url}{data['id']}/")
+    self.assertEqual(res_2.status_code, status.HTTP_404_NOT_FOUND)
+    
+  def test_owner_in_request_body_is_not_used(self):
+    user_1 = User.objects.create_user(username="user1", password="secret")
+    user_2 = User.objects.create_user(username="user2", password="secret")
+    token_1 = Token.objects.create(user=user_1)
+    self.client.credentials(HTTP_AUTHORIZATION=f"Token {token_1.key}")
+    res = self.client.post(url, {"job_type": "mock_task", "payload": {}, "owner": user_2.id}, format="json")
+    self.assertFalse(Job.objects.filter(owner=user_2).exists())

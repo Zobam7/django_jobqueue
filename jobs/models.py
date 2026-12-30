@@ -1,5 +1,6 @@
 from django.db import models
 import uuid
+from django.conf import settings
 
 
 class Job(models.Model):
@@ -30,6 +31,7 @@ class Job(models.Model):
   max_retry: int = models.PositiveSmallIntegerField(default=3)
   payload: dict = models.JSONField(default=dict, blank=True)
   job_type: str = models.CharField(max_length=250, null=False, blank=False, choices=JOB_TYPES.choices)
+  owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
   
   def __str__(self):
     return f"{self.job_type} - {self.id} ({self.status})"

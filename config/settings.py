@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from .env import env_bool
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -41,7 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     "rest_framework",
-    
+    "rest_framework.authtoken",
     # apps
     'jobs',
 ]
@@ -134,8 +135,22 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 MAX_BYTES = 100 * 1024
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if os.environ['USE_X_FORWARDED_PROTO'] == 'True' else None
-SECURE_SSL_REDIRECT = os.environ['SECURE_SSL_REDIRECT'] == 'True'
-SESSION_COOKIE_SECURE = os.environ['SESSION_COOKIE_SECURE'] == 'True'
-CSRF_COOKIE_SECURE = os.environ['CSRF_COOKIE_SECURE'] == 'True'
+SILENCED_SYSTEM_CHECKS = [
+    "security.W005",  # jobs.* is a leaf host with no subdomains; HSTS scope handled deliberately
+    "security.W021",  # preload is irreversible and needs the apex domain; not wanted
+]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if env_bool('USE_X_FORWARDED_PROTO') else None
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT')
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE')
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE')
 SECURE_HSTS_SECONDS = int(os.environ['SECURE_HSTS_SECONDS']) if os.environ['SECURE_HSTS_SECONDS'] else 0
+
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
