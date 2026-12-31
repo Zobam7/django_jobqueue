@@ -2,6 +2,10 @@ from .serializers import JobSerializer
 from rest_framework.response import Response
 from rest_framework import status, viewsets, mixins
 from .models import Job
+import logging
+
+
+logger = logging.getLogger("jobs")
 
 class JobViewSet(
   mixins.CreateModelMixin,
@@ -13,7 +17,8 @@ class JobViewSet(
     return Job.objects.filter(owner=self.request.user)
   
   def perform_create(self, serializer):
-    serializer.save(owner=self.request.user)
+    job = serializer.save(owner=self.request.user)
+    logger.info("job_created owner=%s job=%s", self.request.user.id, job.id)
   # lookup_value_regex =  r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
   # def create(self, request):
